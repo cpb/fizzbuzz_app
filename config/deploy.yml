@@ -66,6 +66,7 @@ aliases:
   logs: app logs -f
   dbc: app exec --interactive --reuse "bin/rails dbconsole --include-password"
   seed: app exec --once "bin/rails db:seed"
+# how can we decompose and aggregate config/deploy?
   seed-evals-fizzbuzz: app exec --reuse "bin/rails runner 'EvalLoader.seed_dir(Rails.root.join(\"packs/fizzbuzz/evals\"))'"
   seed-evals-tdd: app exec --reuse "bin/rails runner 'EvalLoader.seed_dir(Rails.root.join(\"packs/fizzbuzz_tdd/evals\"))'"
   seed-evals: app exec --reuse "bin/rails runner '%w[packs/fizzbuzz/evals packs/fizzbuzz_tdd/evals].each { |t| EvalLoader.seed_dir(Rails.root.join(t)) }'"
