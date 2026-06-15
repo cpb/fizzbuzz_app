@@ -28,4 +28,9 @@ module EvalLoader
       sample.save!
     end
   end
+
+  def self.seed_all
+    Dir[Rails.root.join("packs/*/evals/register.rb")].sort.each { |f| require f }
+    EvalRegistry.fixture_dirs.each { |dir| seed_dir(dir) }
+  end
 end
