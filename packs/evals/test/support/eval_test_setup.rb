@@ -51,8 +51,14 @@ module EvalTestSetup
     )
     @runs << run
 
-    with_eval_cassette(sample_key.to_s, prompt_label: prompt_key.to_s) do
-      RubyLLM::Evals::ExecuteSampleJob.perform_now(run_id: run.id, sample_id: sample.id)
+    if prompt.provider == "ruby"
+      with_eval_recording(prompt_label: prompt_key.to_s) do
+        RubyLLM::Evals::ExecuteSampleJob.perform_now(run_id: run.id, sample_id: sample.id)
+      end
+    else
+      with_eval_cassette(sample_key.to_s, prompt_label: prompt_key.to_s) do
+        RubyLLM::Evals::ExecuteSampleJob.perform_now(run_id: run.id, sample_id: sample.id)
+      end
     end
 
     execution = run.prompt_executions.find_by!(sample: sample)
@@ -61,15 +67,15 @@ module EvalTestSetup
 
   def with_eval_cassette(name, prompt_label: @prompt_label)
     use_cassette(name, record: ENV["RECORD_EVALS"] ? :all : :new_episodes) do |cassette|
-      yield
-      if cassette.new_recorded_interactions.any?
-        EvalFixtureWriter.append(
-          self.class.eval_fixtures_path,
-          @runs,
-          sample_labels: @sample_labels,
-          prompt_label: prompt_label
-        )
-      end
+      with_eval_recording(only_if: cassette.new_recorded_interactions.method(:any?), prompt_label:) { yield }
+    end
+  end
+
+  def with_eval_recording(only_if: -> { true }, prompt_label: nil)
+    yield
+    if ENV["RECORD_EVALS"] && only_if.call && @runs&.any? { |r| r.prompt_executions.any? }
+      EvalFixtureWriter.append(self.class.eval_fixtures_path, @runs,
+        sample_labels: @sample_labels, prompt_label:)
     end
   end
 end
