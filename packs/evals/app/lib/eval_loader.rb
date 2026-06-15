@@ -2,7 +2,7 @@ require "yaml"
 
 module EvalLoader
   def self.seed_dir(dir)
-    base = Rails.root.join("evals", dir)
+    base = Pathname(dir)
     prompts_file = base.join("prompts.yml")
     samples_file = base.join("samples.yml")
 
@@ -27,5 +27,10 @@ module EvalLoader
       sample.prompt = prompt
       sample.save!
     end
+  end
+
+  def self.seed_all
+    Dir[Rails.root.join("packs/*/evals/register.rb")].sort.each { |f| require f }
+    EvalRegistry.fixture_dirs.each { |dir| seed_dir(dir) }
   end
 end
