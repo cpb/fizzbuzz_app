@@ -12,6 +12,15 @@ module EvalTestSetup
   end
 
   class_methods do
+    def pack_path(path)
+      super
+      self.fixture_paths = [ _pack_path.join("evals") ]
+    end
+
+    def eval_fixtures_path
+      _pack_path&.join("evals")
+    end
+
     def eval_fixtures(path)
       self.fixture_paths = [ path ]
     end
@@ -31,11 +40,35 @@ module EvalTestSetup
     super
   end
 
-  def with_eval_cassette(name)
+  def run_eval(sample_key, prompt_key: @prompt_key)
+    prompt = prompts(prompt_key)
+    sample = samples(sample_key)
+    @sample_labels[sample.id] = sample_key
+    run = RubyLLM::Evals::Run.create!(
+      prompt: prompt,
+      active_job_id: "test-#{SecureRandom.hex(4)}",
+      started_at: Time.current
+    )
+    @runs << run
+
+    with_eval_cassette(sample_key.to_s, prompt_label: prompt_key.to_s) do
+      RubyLLM::Evals::ExecuteSampleJob.perform_now(run_id: run.id, sample_id: sample.id)
+    end
+
+    execution = run.prompt_executions.find_by!(sample: sample)
+    assert execution.passed, "Sample #{sample_key} should pass (got: #{execution.message.inspect})"
+  end
+
+  def with_eval_cassette(name, prompt_label: @prompt_label)
     use_cassette(name, record: ENV["RECORD_EVALS"] ? :all : :new_episodes) do |cassette|
       yield
       if cassette.new_recorded_interactions.any?
-        EvalFixtureWriter.append(@eval_dir, @runs, sample_labels: @sample_labels, prompt_label: @prompt_label)
+        EvalFixtureWriter.append(
+          self.class.eval_fixtures_path,
+          @runs,
+          sample_labels: @sample_labels,
+          prompt_label: prompt_label
+        )
       end
     end
   end

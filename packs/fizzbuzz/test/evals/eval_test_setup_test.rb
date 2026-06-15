@@ -3,27 +3,35 @@ require "support/eval_test_setup"
 
 class EvalTestSetupTest < ApplicationTestCase
   include EvalTestSetup
-  eval_fixtures Rails.root.join("packs/fizzbuzz/evals")
+  pack_path Rails.root.join("packs/fizzbuzz")
   fixtures :"prompts", :"samples"
 
   setup do
     @runs = []
     @sample_labels = {}
-    @eval_dir = Dir.mktmpdir
-    @prompt_label = "fizzbuzz_basic"
-  end
-
-  teardown do
-    FileUtils.rm_rf(@eval_dir)
+    @prompt_key = :fizzbuzz_basic
   end
 
   test "with_eval_cassette does not write fixture YAML during cassette playback" do
+    tmpdir = Dir.mktmpdir
+    FileUtils.mkdir_p(File.join(tmpdir, "evals"))
+    original = self.class.method(:eval_fixtures_path)
+    self.class.define_singleton_method(:eval_fixtures_path) { Pathname.new(tmpdir).join("evals") }
+
     with_eval_cassette("fizzbuzz_basic_15") { }
-    assert Dir.glob(File.join(@eval_dir, "*.yml")).empty?,
+
+    assert Dir.glob(File.join(self.class.eval_fixtures_path, "*.yml")).empty?,
       "No YAML files should be written during cassette playback"
+  ensure
+    self.class.define_singleton_method(:eval_fixtures_path, original)
+    FileUtils.rm_rf(tmpdir)
   end
 
   test "with_eval_cassette writes fixture YAML when cassette records new interactions" do
+    tmpdir = Dir.mktmpdir
+    FileUtils.mkdir_p(File.join(tmpdir, "evals"))
+    original = self.class.method(:eval_fixtures_path)
+    self.class.define_singleton_method(:eval_fixtures_path) { Pathname.new(tmpdir).join("evals") }
     cassette_path = Rails.root.join(self.class.cassette_prefix, "eval_setup_recording.yml")
     FileUtils.rm_f(cassette_path)
 
@@ -45,15 +53,17 @@ class EvalTestSetupTest < ApplicationTestCase
 
     @runs = [ run ]
     @sample_labels = { sample.id => "eval_setup_sample" }
-    @prompt_label = "eval_setup_prompt"
+    @prompt_key = :eval_setup_prompt
 
     with_eval_cassette("eval_setup_recording") do
       Net::HTTP.get(URI("http://cpb.ca/"))
     end
 
-    refute Dir.glob(File.join(@eval_dir, "*.yml")).empty?,
+    refute Dir.glob(File.join(self.class.eval_fixtures_path, "*.yml")).empty?,
       "YAML files should be written when cassette records new interactions"
   ensure
+    self.class.define_singleton_method(:eval_fixtures_path, original)
+    FileUtils.rm_rf(tmpdir)
     FileUtils.rm_f(cassette_path)
   end
 end

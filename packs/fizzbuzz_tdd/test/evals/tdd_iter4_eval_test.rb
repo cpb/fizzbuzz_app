@@ -3,10 +3,16 @@ require "support/eval_test_setup"
 
 class TddIter4EvalTest < ApplicationTestCase
   include EvalTestSetup
-  eval_fixtures Rails.root.join("packs/fizzbuzz_tdd/evals")
+  pack_path Rails.root.join("packs/fizzbuzz_tdd")
   fixtures :"prompts", :"samples"
 
   # Iteration 4 is the complete implementation — all 15 pass.
+
+  setup do
+    @runs = []
+    @sample_labels = {}
+    @prompt_key = :tdd_iter4
+  end
 
   test "1 is 1" do run_eval(:tdd_iter4_1) end
   test "2 is 2" do run_eval(:tdd_iter4_2) end
@@ -23,15 +29,4 @@ class TddIter4EvalTest < ApplicationTestCase
   test "13 is 13" do run_eval(:tdd_iter4_13) end
   test "14 is 14" do run_eval(:tdd_iter4_14) end
   test "15 is FizzBuzz" do run_eval(:tdd_iter4_15) end
-
-  private
-
-  def run_eval(sample_key)
-    prompt = prompts(:tdd_iter4)
-    sample = samples(sample_key)
-    run = RubyLLM::Evals::Run.create!(prompt: prompt, active_job_id: "test-#{SecureRandom.hex(4)}", started_at: Time.current)
-    RubyLLM::Evals::ExecuteSampleJob.perform_now(run_id: run.id, sample_id: sample.id)
-    execution = run.prompt_executions.find_by!(sample: sample)
-    assert execution.passed, "#{sample_key} should pass (got: #{execution.message.inspect})"
-  end
 end

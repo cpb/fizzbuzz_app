@@ -17,6 +17,15 @@ module CassettePrefix
       return unless test_idx
       subclass.cassette_prefix = "#{parts[0..test_idx].join("/")}/cassettes"
     end
+
+    def pack_path(path)
+      @_pack_path = Pathname.new(path)
+      self.cassette_prefix = @_pack_path.join("test/cassettes").relative_path_from(Rails.root).to_s
+    end
+
+    def _pack_path
+      @_pack_path
+    end
   end
 
   def use_cassette(name, **opts, &block)
