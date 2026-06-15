@@ -52,7 +52,7 @@ module EvalTestSetup
     @runs << run
 
     if prompt.provider == "ruby"
-      with_eval_recording(prompt_label: prompt_key.to_s) do
+      with_eval_recording(only_if: -> { ENV["RECORD_EVALS"] }, prompt_label: prompt_key.to_s) do
         RubyLLM::Evals::ExecuteSampleJob.perform_now(run_id: run.id, sample_id: sample.id)
       end
     else
@@ -73,7 +73,7 @@ module EvalTestSetup
 
   def with_eval_recording(only_if: -> { true }, prompt_label: nil)
     yield
-    if ENV["RECORD_EVALS"] && only_if.call && @runs&.any? { |r| r.prompt_executions.any? }
+    if only_if.call && @runs&.any? { |r| r.prompt_executions.any? }
       EvalFixtureWriter.append(self.class.eval_fixtures_path, @runs,
         sample_labels: @sample_labels, prompt_label:)
     end
